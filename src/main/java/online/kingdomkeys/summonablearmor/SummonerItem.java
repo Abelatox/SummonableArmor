@@ -20,6 +20,7 @@ import online.kingdomkeys.summonablearmor.client.SummonerInventory;
 import online.kingdomkeys.summonablearmor.client.SummonerMenu;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class SummonerItem extends Item {
@@ -35,9 +36,11 @@ public class SummonerItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         Utils.clearArmor(player, stack);
         if (!level.isClientSide) {
-            MenuProvider container = new SimpleMenuProvider((w, p, pl) -> new SummonerMenu(w, p, stack), stack.getHoverName());
+            Utils.desummonCurios(player, stack);
+            Map<String, Integer> curiosLayout = Utils.getCuriosLayout(player, stack);
+            MenuProvider container = new SimpleMenuProvider((w, p, pl) -> new SummonerMenu(w, p, stack, curiosLayout), stack.getHoverName());
             player.openMenu(container, buf -> {
-                buf.writeBoolean(hand == InteractionHand.MAIN_HAND);
+                SummonerMenu.toNetwork(buf, hand, curiosLayout);
             });
         }
         return super.use(level, player, hand);
@@ -79,6 +82,9 @@ public class SummonerItem extends Item {
         if (!pauldronInventory.getStackInSlot(3).isEmpty()) {
             tooltip.add(Component.literal(Component.translatable(SummonableArmor.MODID+".boots").getString() + ": " + pauldronInventory.getStackInSlot(3).getHoverName().getString()));
         }
+        CuriosStorage.getAll(stack).forEach((identifier, contents) -> contents.nonEmptyItems().forEach(curio ->
+            tooltip.add(Component.empty().append(Utils.getCurioSlotName(identifier)).append(": ").append(curio.getHoverName()))
+        ));
         if (flagIn.isAdvanced()) {
             if (stack.has(ModComponents.ARMOR_ID)) {
                 tooltip.add(Component.translatable(ChatFormatting.RED + "DEBUG:"));

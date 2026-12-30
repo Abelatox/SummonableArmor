@@ -6,6 +6,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -34,6 +36,9 @@ public class EntityEvents {
     public void onItemDropped(EntityJoinLevelEvent event) {
         if (event.getEntity() instanceof ItemEntity) {
             ItemStack droppedItem = ((ItemEntity)event.getEntity()).getItem();
+            if (!event.getLevel().isClientSide && droppedItem.has(ModComponents.SUMMONED_CURIO)) {
+                droppedItem.remove(ModComponents.SUMMONED_CURIO);
+            }
             UUID droppedID = Utils.getArmorID(droppedItem);
             if (droppedID != null && droppedItem.getItem() instanceof ArmorItem) {
                 event.setCanceled(true);
@@ -57,6 +62,24 @@ public class EntityEvents {
                         player.level().playSound(null, player.position().x(), player.position().y(), player.position().z(), SoundEvents.ARMOR_EQUIP_NETHERITE, SoundSource.MASTER, 1.0f, 1.0f);
                     }
                 }
+            }
+        }
+    }
+
+    //Lowest priority so it only runs if nothing prevented the death, before Curios drops them
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onDeathCurios(LivingDeathEvent event) {
+        if (event.getEntity() instanceof Player player && !player.level().isClientSide && !player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
+            for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                ItemStack stack = player.getInventory().getItem(i);
+                if (stack.getItem() instanceof SummonerItem) {
+                    Utils.desummonCurios(player, stack);
+                }
+            }
+            //The one in the Curios slot
+            ItemStack summoner = Utils.findBestSummonItem(player);
+            if (summoner != null) {
+                Utils.desummonCurios(player, summoner);
             }
         }
     }

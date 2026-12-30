@@ -16,11 +16,13 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import online.kingdomkeys.summonablearmor.CuriosStorage;
 import online.kingdomkeys.summonablearmor.ModComponents;
 import online.kingdomkeys.summonablearmor.SummonableArmor;
 import online.kingdomkeys.summonablearmor.SummonerItem;
 import online.kingdomkeys.summonablearmor.Utils;
 import online.kingdomkeys.summonablearmor.client.SummonerInventory;
+import online.kingdomkeys.summonablearmor.integration.CuriosCompat;
 
 import java.util.UUID;
 
@@ -68,6 +70,12 @@ public record CSSummonArmor(boolean forceDesummon) implements Packet {
         return newItem;
     }
 
+    private static void summonCurios(Player player, ItemStack summoner, UUID uuid) {
+        if(!CuriosCompat.summon(player, summoner, uuid)) {
+            player.displayClientMessage(Component.translatable(SummonableArmor.MODID+".notenoughspace"), true);
+        }
+    }
+
     private static void spawnArmorParticles(Player summoner) {
         Vec3 userPos = new Vec3(summoner.getX(), summoner.getY(), summoner.getZ());
         ((ServerLevel)summoner.level()).sendParticles(ParticleTypes.FIREWORK, userPos.x, summoner.getY() + 1, userPos.z, 100, 0,0,0, 0.2);
@@ -112,13 +120,33 @@ public record CSSummonArmor(boolean forceDesummon) implements Packet {
             }
 
             boolean hasRoom = true;
+            boolean useCurios = Utils.isCuriosLoaded() && KBArmorUUID != null;
+            boolean curiosSaved = useCurios && !CuriosStorage.isEmpty(kbArmorItem);
+            boolean curiosSummoned = useCurios && CuriosCompat.hasSummonedCurios(player, KBArmorUUID);
+
             if(forceDesummon) {
                 checkAllArmorSlots(player,KBArmorUUID);
+                Utils.desummonCurios(player, kbArmorItem);
+            } else if(checkSlots == 0 && (curiosSaved || curiosSummoned)) { //If it only has curios don't touch the armor
+                if(curiosSummoned) {
+                    Utils.desummonCurios(player, kbArmorItem);
+                } else {
+                    summonCurios(player, kbArmorItem, KBArmorUUID);
+                    spawnArmorParticles(player);
+                }
+                player.level().playSound(null, player.position().x(),player.position().y(),player.position().z(), SoundEvents.ARMOR_EQUIP_NETHERITE, SoundSource.MASTER, 1f, 1.0f);
             } else {
                 if(correctArmor == checkSlots) { //If it's wearing the full correct armor or has to remove it
                     //Desummon
                     for(int i=36;i<40;i++) {
                         Utils.desummonArmour(player, player.getInventory().getItem(i), i, true, false);
+                    }
+                    if(useCurios) {
+                        if(checkSlots == 0) { //The summoner is empty so it saves what the player is wearing, same as the armor
+                            CuriosCompat.saveAll(player, kbArmorItem);
+                        } else {
+                            Utils.desummonCurios(player, kbArmorItem);
+                        }
                     }
                     player.level().playSound(null, player.position().x(),player.position().y(),player.position().z(), SoundEvents.ARMOR_EQUIP_NETHERITE, SoundSource.MASTER, 1f, 1.0f);
                 } else {
@@ -168,6 +196,9 @@ public record CSSummonArmor(boolean forceDesummon) implements Packet {
                         player.getInventory().setItem(38, newChestplate);
                         player.getInventory().setItem(37, newLeggings);
                         player.getInventory().setItem(36, newBoots);
+                        if(curiosSaved) {
+                            summonCurios(player, kbArmorItem, KBArmorUUID);
+                        }
                         player.level().playSound(null, player.position().x(),player.position().y(),player.position().z(), SoundEvents.ARMOR_EQUIP_NETHERITE, SoundSource.MASTER, 1f, 1.0f);
                         spawnArmorParticles(player);
                     }

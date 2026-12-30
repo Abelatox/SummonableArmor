@@ -11,6 +11,9 @@ import online.kingdomkeys.summonablearmor.Utils;
 public class ClientEvents {
     @SubscribeEvent
     public void clientTickPre(ItemTooltipEvent event) {
+        if(event.getItemStack().has(ModComponents.SUMMONED_CURIO)){
+            event.getToolTip().add(1, Component.translatable("summonablearmor.summoned").withStyle(ChatFormatting.GOLD));
+        }
         if(event.getItemStack().has(ModComponents.ARMOR_ID)){
             if(event.getItemStack().getItem() instanceof ArmorItem) {
                 event.getToolTip().add(1, Component.translatable("summonablearmor.summoned").withStyle(ChatFormatting.GOLD));
