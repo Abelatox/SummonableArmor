@@ -14,10 +14,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerPlayer;
+import online.kingdomkeys.summonablearmor.integration.CuriosSummoning;
 import online.kingdomkeys.summonablearmor.menu.SummonerMenu;
 import online.kingdomkeys.summonablearmor.menu.IInventory;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class SummonerItem extends Item {
@@ -32,11 +35,11 @@ public class SummonerItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         Utils.clearArmor(player, stack);
-        if (!level.isClientSide) {
-            MenuProvider container = new SimpleMenuProvider((w, p, pl) -> new SummonerMenu(w, p, stack), stack.getHoverName());
-            player.openMenu(container);//, buf -> {
-                //buf.writeBoolean(hand == InteractionHand.MAIN_HAND);
-            //});
+        if (player instanceof ServerPlayer serverPlayer) {
+            CuriosSummoning.desummon(player, stack);
+            Map<String, Integer> curiosLayout = Utils.getCuriosLayout(player, stack);
+            MenuProvider container = new SimpleMenuProvider((w, p, pl) -> new SummonerMenu(w, p, stack, curiosLayout), stack.getHoverName());
+            SummonableArmor.COMMON.openMenu(serverPlayer, container, buf -> SummonerMenu.toNetwork(buf, hand, curiosLayout));
         }
         return super.use(level, player, hand);
     }
@@ -76,6 +79,10 @@ public class SummonerItem extends Item {
         if (!pauldronInventory.getStackInSlot(3).isEmpty()) {
             tooltip.add(Component.literal(Component.translatable(SummonableArmor.MODID+".boots").getString() + ": " + pauldronInventory.getStackInSlot(3).getHoverName().getString()));
         }
+
+        CuriosStorage.getAll(stack).forEach((identifier, contents) -> contents.nonEmptyItems().forEach(curio ->
+            tooltip.add(Component.empty().append(Utils.getCurioSlotName(identifier)).append(": ").append(curio.getHoverName()))
+        ));
 
         if (flagIn.isAdvanced()) {
             if (stack.has(ModComponents.ARMOR_ID.get())) {

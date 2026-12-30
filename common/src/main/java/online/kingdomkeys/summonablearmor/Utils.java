@@ -1,5 +1,6 @@
 package online.kingdomkeys.summonablearmor;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
@@ -9,8 +10,12 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
+import online.kingdomkeys.summonablearmor.integration.CuriosSummoning;
+import online.kingdomkeys.summonablearmor.integration.WornSlot;
 import online.kingdomkeys.summonablearmor.menu.IInventory;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 public class Utils {
@@ -18,7 +23,7 @@ public class Utils {
     public static ItemStack findBestSummonItem(Player player) {
         //If curios is loaded
         ItemStack best = null;
-        if (SummonableArmor.COMMON.isModLoaded("curios") || SummonableArmor.COMMON.isModLoaded("accessories")) {
+        if (SummonableArmor.COMMON.isCuriosLoaded()) {
             try {
                 best = SummonableArmor.COMMON.findInCurios(player);
             } catch (Throwable ignored) {}
@@ -35,6 +40,26 @@ public class Utils {
         }
 
         return null;
+    }
+
+    /**
+     * @return amount of slots to display for each curio slot type: the ones the player has plus any other with saved items
+     */
+    public static Map<String, Integer> getCuriosLayout(Player player, ItemStack summoner) {
+        Map<String, Integer> layout = new LinkedHashMap<>();
+        for (WornSlot slot : CuriosSummoning.getWornSlots(player)) {
+            layout.merge(slot.identifier(), slot.index() + 1, Math::max);
+        }
+        CuriosStorage.getAll(summoner).forEach((identifier, contents) -> layout.merge(identifier, getSlots(contents), Math::max));
+        return layout;
+    }
+
+    public static boolean canSaveCurio(Player player, String identifier, int index, ItemStack stack) {
+        return SummonableArmor.COMMON.isCuriosLoaded() && !stack.isEmpty() && !(stack.getItem() instanceof SummonerItem) && SummonableArmor.COMMON.isValidCurio(player, identifier, index, stack);
+    }
+
+    public static Component getCurioSlotName(String identifier) {
+        return SummonableArmor.COMMON.isCuriosLoaded() ? SummonableArmor.COMMON.getCurioSlotName(identifier) : Component.literal(identifier);
     }
 
     public static int getFreeSlotsForPlayer(Player player) {

@@ -3,27 +3,35 @@ package online.kingdomkeys.summonablearmor.platform;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.network.PacketDistributor;
 import online.kingdomkeys.summonablearmor.SummonableArmorNeoForge;
 import online.kingdomkeys.summonablearmor.menu.IInventory;
 import online.kingdomkeys.summonablearmor.integration.CuriosCompat;
+import online.kingdomkeys.summonablearmor.integration.WornSlot;
 import online.kingdomkeys.summonablearmor.network.Packet;
 import online.kingdomkeys.summonablearmor.platform.services.IPlatformHelper;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLLoader;
 
+import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class NeoForgePlatformHelper implements IPlatformHelper {
@@ -70,12 +78,42 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
 
     @Override
     public <T extends AbstractContainerMenu> Supplier<MenuType<T>> registerMenu(String id, IMenuFactory<T> menu) {
-        return SummonableArmorNeoForge.MENUS.register(id, () -> new MenuType<>(menu, FeatureFlags.DEFAULT_FLAGS));
+        return SummonableArmorNeoForge.MENUS.register(id, () -> IMenuTypeExtension.create((windowId, inventory, data) -> menu.create(windowId, inventory, data)));
     }
 
     @Override
     public ItemStack findInCurios(Player player) {
         return CuriosCompat.findInCurios(player);
+    }
+
+    @Override
+    public boolean isCuriosLoaded() {
+        return isModLoaded("curios");
+    }
+
+    @Override
+    public List<WornSlot> getWornSlots(Player player) {
+        return CuriosCompat.getWornSlots(player);
+    }
+
+    @Override
+    public boolean isValidCurio(Player player, String identifier, int index, ItemStack stack) {
+        return CuriosCompat.isValid(player, identifier, index, stack);
+    }
+
+    @Override
+    public Component getCurioSlotName(String identifier) {
+        return Component.translatable("curios.identifier." + identifier);
+    }
+
+    @Override
+    public ResourceLocation getCurioSlotIcon(Level level, String identifier) {
+        return CuriosCompat.getSlotIcon(identifier);
+    }
+
+    @Override
+    public void openMenu(ServerPlayer player, MenuProvider provider, Consumer<RegistryFriendlyByteBuf> dataWriter) {
+        player.openMenu(provider, dataWriter);
     }
 
     @Override

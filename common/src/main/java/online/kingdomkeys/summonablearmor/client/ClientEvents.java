@@ -24,6 +24,9 @@ public class ClientEvents {
     }
 
     public static void tooltipEvent(ItemStack stack, List<Component> tooltip, TooltipFlag flags) {
+        if(stack.has(ModComponents.SUMMONED_CURIO.get())){
+            tooltip.add(1, Component.translatable("summonablearmor.summoned").withStyle(ChatFormatting.GOLD));
+        }
         if(stack.has(ModComponents.ARMOR_ID.get())){
             if(stack.getItem() instanceof ArmorItem) {
                 tooltip.add(1, Component.translatable("summonablearmor.summoned").withStyle(ChatFormatting.GOLD));

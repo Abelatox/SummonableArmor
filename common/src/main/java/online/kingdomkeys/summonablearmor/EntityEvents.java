@@ -8,6 +8,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import online.kingdomkeys.summonablearmor.integration.CuriosSummoning;
 import online.kingdomkeys.summonablearmor.menu.IInventory;
 
 import java.util.UUID;
@@ -40,6 +42,26 @@ public class EntityEvents {
         }
     }
 
+    /**
+     * Returns the summoned curios to their summoner, has to be called before the player drops them
+     */
+    public static void beforePlayerDrops(Player player) {
+        if (player.level().isClientSide || player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
+            return;
+        }
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.getItem() instanceof SummonerItem) {
+                CuriosSummoning.desummon(player, stack);
+            }
+        }
+        //The one in the curios slot
+        ItemStack summoner = Utils.findBestSummonItem(player);
+        if (summoner != null) {
+            CuriosSummoning.desummon(player, summoner);
+        }
+    }
+
     public static boolean onItemDropped(Entity entity) {
         boolean cancelled = false;
         if (entity instanceof ItemEntity itemEntity) {
@@ -53,6 +75,9 @@ public class EntityEvents {
     }
 
     public static void onItemToss(ItemEntity entity, Player player) {
+        if (entity.getItem().has(ModComponents.SUMMONED_CURIO.get())) {
+            entity.getItem().remove(ModComponents.SUMMONED_CURIO.get());
+        }
         if (entity.getItem().getItem() instanceof ArmorItem armorItem) {
             ItemStack droppedItem = entity.getItem();
             if (Utils.hasArmorID(droppedItem)) {

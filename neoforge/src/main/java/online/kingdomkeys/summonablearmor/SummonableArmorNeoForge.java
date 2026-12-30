@@ -4,6 +4,8 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
@@ -51,6 +53,14 @@ public class SummonableArmorNeoForge {
     @SubscribeEvent
     public void onDeath(LivingDeathEvent event) {
         EntityEvents.onLivingDeathEvent(event.getEntity());
+    }
+
+    //Lowest priority so it only runs if nothing prevented the death
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void beforePlayerDrops(LivingDeathEvent event) {
+        if (event.getEntity() instanceof Player player) {
+            EntityEvents.beforePlayerDrops(player);
+        }
     }
 
     @SubscribeEvent
